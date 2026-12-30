@@ -172,7 +172,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
     <div class='osline'>OS: <b id='mOS'>…</b><div class='mut small'>Número gerado automaticamente — não pode ser alterado.</div></div>
     <div class='field'><label>Nome do cliente *</label><input id='mCliente' list='dlClientes'><datalist id='dlClientes'></datalist></div>
     <div class='field'><label>Cidade do cliente</label><input id='mCidade'></div>
-    <div class='field'><label>Vendedor responsável *</label><select id='mResp'></select></div>
+    <div class='field hidden' id='fResp'><label>Vendedor responsável *</label><select id='mResp'></select></div>
     <div class='field'><label>Data da solicitação</label><input id='mData' type='date'></div>
     <div class='field'><label>Data programada de entrega/execução</label><input id='mProg' type='date'></div>
     <label class='chk'><input type='checkbox' id='mAwait'><span>Aguardando programação do cliente</span></label>
@@ -199,16 +199,18 @@ const NOME_PAPEL={usuario:'Vendedor',projeto:'Projeto',gestor:'Gestor',master:'M
 let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],notifs=[],notifsAll=[],visao=null,aba='visao',aberto=null,timer=null,mFotos=[],sigDrawer='',q='',fProg='',sigUsuarios='';
 const nivel=()=>!!perfil&&(perfil.papel==='master'||perfil.papel==='gestor');
 const ehMaster=()=>!!perfil&&perfil.papel==='master';
+const ehProjeto=()=>!!perfil&&perfil.papel==='projeto';
 const meuQuadro=()=>!!S&&visao===S.userId;
 const podeEditarQuadro=()=>!nivel()||meuQuadro();
 const ehColab=()=>p=>p.papel==='usuario'||p.papel==='projeto';
+const ehVendedor=()=>p=>p.papel==='usuario';
 function colsVisiveis(){
   if(!perfil)return COLS;
   if(perfil.papel==='projeto'||nivel())return COLS;
   return COLS.filter(c=>!c.soProjeto);
 }
 function handleDe(p){return (p.email||'').split('@')[0].toLowerCase();}
-function nomeDe(id){if(S&&id===S.userId)return (perfil&&perfil.nome)||'Você';const p=profs.find(x=>x.id===id);return p?(p.nome||p.email):'—';}
+function nomeDe(id){if(!id)return '—';if(S&&id===S.userId)return (perfil&&perfil.nome)||'Você';const p=profs.find(x=>x.id===id);return p?(p.nome||p.email):'—';}
 function mencoes(){return profs.filter(p=>p.papel==='gestor'||p.papel==='master');}
 function mencionadosEm(txt){
   const out=new Set();const re=/@([A-Za-z0-9._-]+)/g;let m;
@@ -483,7 +485,7 @@ function renderTodas(){
     tr.appendChild(h('td','',dt(c.data_solicitacao)));
     const tdP=h('td');const st=statusDe(c);const d=h('span','dot');d.style.background=st.cor;tdP.appendChild(d);
     tdP.appendChild(h('span','',c.aguardando_programacao?' Aguardando cliente':(' '+(c.prazo?dt(c.prazo):'—'))));tr.appendChild(tdP);
-    tr.appendChild(h('td','',nomeDe(c.dono_id)));
+    tr.appendChild(h('td','',nomeDe(c.vendedor_id||c.dono_id)));
     const col=COLS.find(x=>x.id===c.coluna);tr.appendChild(h('td','',col?col.nome:'—'));
     tr.appendChild(h('td','',String(coms.filter(m=>m.card_id===c.id).length)));
     tr.style.cursor='pointer';
@@ -655,7 +657,9 @@ function cardEl(c){
   if(c.aguardando_programacao)meta+='Aguardando programação do cliente';
   else meta+='Programada '+(c.prazo?dt(c.prazo):'—');
   el.appendChild(h('div','kmeta',meta));
-  el.appendChild(h('div','kowner',nomeDe(c.dono_id)));
+  let dono=nomeDe(c.dono_id);
+  if(c.vendedor_id)dono+=' · Vendedor: '+nomeDe(c.vendedor_id);
+  el.appendChild(h('div','kowner',dono));
   el.addEventListener('click',()=>{aberto=c;renderDrawer(true);$('drawer').classList.remove('hidden');$('drawerBg').classList.remove('hidden');});
   if(c.criado_por===S.userId&&podeEditarQuadro()){
     el.draggable=true;
@@ -684,7 +688,7 @@ function field(label,id,val,type,dis){
 }
 function renderDrawer(force){
   const c=aberto;if(!c)return;
-  const sig=JSON.stringify([c.id,c.atualizado_em,c.cliente,c.cidade,c.dono_id,c.prazo,c.aguardando_programacao,c.data_solicitacao,c.descricao,c.coluna,coms.filter(m=>m.card_id===c.id).length,anexos.filter(a=>a.card_id===c.id).length,profs.length]);
+  const sig=JSON.stringify([c.id,c.atualizado_em,c.cliente,c.cidade,c.dono_id,c.vendedor_id,c.prazo,c.aguardando_programacao,c.data_solicitacao,c.descricao,c.coluna,coms.filter(m=>m.card_id===c.id).length,anexos.filter(a=>a.card_id===c.id).length,profs.length]);
   if(!force&&sig===sigDrawer)return;
   sigDrawer=sig;
   const st=statusDe(c);
@@ -697,12 +701,17 @@ function renderDrawer(force){
   if(!dono)b.appendChild(h('div','faixa','Somente leitura — apenas quem criou pode alterar. Use os comentários para responder.'));
   b.appendChild(field('Cliente','dCliente',c.cliente,'text',!dono));
   b.appendChild(field('Cidade','dCidade',c.cidade||'','text',!dono));
-  const fr=h('div','field');fr.appendChild(h('label','','Vendedor responsável'));
-  const sr=h('select');sr.id='dResp';sr.disabled=!dono;
-  const optsResp=profs.filter(ehColab());
-  if(!optsResp.some(p=>p.id===c.dono_id))optsResp.push({id:c.dono_id,nome:nomeDe(c.dono_id),papel:''});
-  optsResp.forEach(p=>{const o=h('option','',p.nome||p.email);o.value=p.id;if(p.id===c.dono_id)o.selected=true;sr.appendChild(o);});
-  fr.appendChild(sr);b.appendChild(fr);
+  if(ehProjeto()){
+    const fr=h('div','field');fr.appendChild(h('label','','Vendedor responsável'));
+    const sr=h('select');sr.id='dVend';sr.disabled=!dono;
+    const lista=profs.filter(ehVendedor());
+    if(c.vendedor_id&&!lista.some(p=>p.id===c.vendedor_id))lista.push({id:c.vendedor_id,nome:nomeDe(c.vendedor_id),papel:'usuario'});
+    const o0=h('option','','(selecione)');o0.value='';sr.appendChild(o0);
+    lista.forEach(p=>{const o=h('option','',p.nome||p.email);o.value=p.id;if(p.id===c.vendedor_id)o.selected=true;sr.appendChild(o);});
+    fr.appendChild(sr);b.appendChild(fr);
+  }else if(c.vendedor_id){
+    b.appendChild(h('div','mut small','Vendedor responsável: '+nomeDe(c.vendedor_id)));
+  }
   b.appendChild(field('Data da solicitação','dData',(c.data_solicitacao||'').slice(0,10),'date',!dono));
   b.appendChild(field('Data programada de entrega/execução','dPrazo',(c.prazo||'').slice(0,10),'date',!dono));
   const aw=h('label','chk');const awc=h('input');awc.type='checkbox';awc.id='dAwait';awc.checked=!!c.aguardando_programacao;awc.disabled=!dono;
@@ -842,10 +851,11 @@ async function salvarCard(){
   const c=aberto;if(!c)return;
   const prog=$('dPrazo').value||null;
   const aw=$('dAwait').checked;
-  const resp=$('dResp').value||c.dono_id;
+  const payload={cliente:$('dCliente').value.trim(),cidade:$('dCidade').value.trim(),data_solicitacao:$('dData').value||null,prazo:prog,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:$('dDesc').value,atualizado_em:new Date().toISOString()};
+  if(ehProjeto()){const v=$('dVend').value||null;payload.vendedor_id=v;}
   try{
-    await patch('cards','id=eq.'+c.id,{cliente:$('dCliente').value.trim(),cidade:$('dCidade').value.trim(),dono_id:resp,data_solicitacao:$('dData').value||null,prazo:prog,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:$('dDesc').value,atualizado_em:new Date().toISOString()});
-    await logAct(c.id,resp,'editou',(perfil.nome||'Alguém')+' atualizou a OS '+c.os);
+    await patch('cards','id=eq.'+c.id,payload);
+    await logAct(c.id,c.dono_id,'editou',(perfil.nome||'Alguém')+' atualizou a OS '+c.os);
     toast('Alterações salvas');await carregar();renderDrawer(true);render();
   }catch(e){toast('Erro ao salvar: '+e.message,'erro');}
 }
@@ -875,18 +885,19 @@ async function addComentario(){
 function opcoesResponsavel(){
   const sel=$('mResp');
   if(!sel)return;
-  const lista=profs.filter(ehColab());
-  if(!lista.some(p=>p.id===S.userId))lista.unshift({id:S.userId,nome:(perfil.nome||perfil.email||'Você'),papel:perfil.papel});
+  const lista=profs.filter(ehVendedor());
   sel.innerHTML='';
+  const o0=h('option','','(selecione o vendedor)');o0.value='';sel.appendChild(o0);
   lista.forEach(p=>{const o=h('option','',(p.nome||p.email));o.value=p.id;sel.appendChild(o);});
-  sel.value=S.userId;
+  if(lista.length===1)sel.value=lista[0].id;
 }
 async function abrirModal(){
   mFotos=[];$('mErr').textContent='';
   $('mCliente').value='';$('mCidade').value='';$('mDesc').value='';
   $('mData').value=hojeISO();
   $('mProg').value='';$('mAwait').checked=false;
-  opcoesResponsavel();
+  $('fResp').classList.toggle('hidden',!ehProjeto());
+  if(ehProjeto())opcoesResponsavel();
   $('mThumbs').innerHTML='';$('mFotos').value='';$('mOS').textContent='…';
   const dl=$('dlClientes');dl.innerHTML='';
   Array.from(new Set(cards.map(c=>c.cliente))).filter(Boolean).forEach(n=>{const o=h('option');o.value=n;dl.appendChild(o);});
@@ -896,21 +907,21 @@ async function abrirModal(){
 function fecharModal(){$('modalBg').classList.add('hidden');}
 async function criarSolicitacao(){
   const cliente=$('mCliente').value.trim(),desc=$('mDesc').value.trim(),prog=$('mProg').value,aw=$('mAwait').checked;
-  const resp=$('mResp').value||S.userId;
+  const vend=ehProjeto()?($('mResp').value||''):null;
   $('mErr').textContent='';
   if(!cliente){$('mErr').textContent='Informe o nome do cliente.';return;}
-  if(!resp){$('mErr').textContent='Informe o vendedor responsável.';return;}
+  if(ehProjeto()&&!vend){$('mErr').textContent='Informe o vendedor responsável.';return;}
   if(!prog&&!aw){$('mErr').textContent='Informe a data programada de entrega/execução ou marque "Aguardando programação do cliente".';return;}
   if(!desc){$('mErr').textContent='Informe a descrição da solicitação.';return;}
   const data=$('mData').value||hojeISO();
   $('mSalvar').disabled=true;$('mSalvar').textContent='Criando...';
   try{
-    const r=await post('cards',{dono_id:resp,criado_por:S.userId,cliente,cidade:$('mCidade').value.trim(),data_solicitacao:data,prazo:prog||null,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:desc,coluna:'novas',ordem:0});
+    const r=await post('cards',{dono_id:S.userId,criado_por:S.userId,vendedor_id:vend,cliente,cidade:$('mCidade').value.trim(),data_solicitacao:data,prazo:prog||null,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:desc,coluna:'novas',ordem:0});
     const c=Array.isArray(r)?r[0]:r;
     for(const f of mFotos){
       try{const cam=await uploadArq(c.id,'print',f);await post('attachments',{card_id:c.id,autor_id:S.userId,tipo:'print',nome:f.name,mime:f.type,tamanho:f.size,caminho:cam});}catch(e){}
     }
-    await logAct(c.id,resp,'criou',(perfil.nome||'Alguém')+' criou a OS '+c.os+' — '+cliente+' (responsável: '+nomeDe(resp)+')');
+    await logAct(c.id,S.userId,'criou',(perfil.nome||'Alguém')+' criou a OS '+c.os+' — '+cliente+(vend?' (vendedor: '+nomeDe(vend)+')':''));
     fecharModal();toast('Solicitação criada — OS '+c.os);
     await carregar();render();
   }catch(e){$('mErr').textContent='Erro: '+e.message;}
@@ -920,7 +931,7 @@ async function criarSolicitacao(){
 function exportarCSV(){
   const linhas=[['OS','Cliente','Cidade','Data da solicitacao','Data programada','Aguardando programacao do cliente','Vendedor responsavel','Coluna','Comentarios']];
   cards.slice().sort((a,b)=>a.os-b.os).forEach(c=>{
-    linhas.push([c.os,c.cliente||'',c.cidade||'',dt(c.data_solicitacao),dt(c.prazo),c.aguardando_programacao?'Sim':'Não',nomeDe(c.dono_id),(COLS.find(x=>x.id===c.coluna)||{}).nome||'',coms.filter(m=>m.card_id===c.id).length]);
+    linhas.push([c.os,c.cliente||'',c.cidade||'',dt(c.data_solicitacao),dt(c.prazo),c.aguardando_programacao?'Sim':'Não',nomeDe(c.vendedor_id||c.dono_id),(COLS.find(x=>x.id===c.coluna)||{}).nome||'',coms.filter(m=>m.card_id===c.id).length]);
   });
   const csv=linhas.map(l=>l.map(v=>('"'+String(v==null?'':v).replace(/"/g,'""')+'"')).join(';')).join('\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
