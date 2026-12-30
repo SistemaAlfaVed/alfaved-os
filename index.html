@@ -168,6 +168,7 @@ function dt(s){if(!s)return '';const p=String(s).slice(0,10).split('-');return p
 function digitando(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
 const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
 const URG={emergencial:{nome:'Emergencial',cor:'#d92d20',bg:'#fdf0ee'},dois_dias:{nome:'Até 2 dias úteis',cor:'#f79009',bg:'#fff7ec'},quatro_dias:{nome:'Até 4 dias úteis',cor:'#98a2b3',bg:'#ffffff'}};
+const PAPEIS=[['usuario','Vendedor'],['gestor','Gestor'],['master','Master']];
 let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],visao=null,aba='visao',aberto=null,timer=null,mUrgSel='quatro_dias',mFotos=[],sigDrawer='',busca='',fUrg='',soAtras=false,sigUsuarios='';
 const nivel=()=>!!perfil&&(perfil.papel==='master'||perfil.papel==='gestor');
 const ehMaster=()=>!!perfil&&perfil.papel==='master';
@@ -284,7 +285,7 @@ function renderVisao(){
   cont.appendChild(k);
   if(ehMaster()){
     const pc={};profs.forEach(p=>{pc[p.papel]=(pc[p.papel]||0)+1;});
-    cont.appendChild(h('div','mut small','Contas: '+(pc.master||0)+' master · '+(pc.gestor||0)+' gestor(es) · '+(pc.usuario||0)+' usuário(s)'));
+    cont.appendChild(h('div','mut small','Contas: '+(pc.master||0)+' master · '+(pc.gestor||0)+' gestor(es) · '+(pc.usuario||0)+' vendedor(es)'));
   }
   cont.appendChild(h('h2','h2','Colaboradores'));
   cont.appendChild(h('p','mut small','Resumo do quadro de cada vendedor. Clique em um cartão para ver o quadro dele.'));
@@ -299,7 +300,7 @@ function renderVisao(){
     el.addEventListener('click',()=>{visao=p.id;aba='quadros';render();});
     g.appendChild(el);
   });
-  if(!colabs.length)g.appendChild(h('div','mut','Nenhum colaborador cadastrado ainda.'));
+  if(!colabs.length)g.appendChild(h('div','mut','Nenhum vendedor cadastrado ainda.'));
   cont.appendChild(g);
 }
 
@@ -387,7 +388,7 @@ function renderUsuarios(){
   const iE=h('input');iE.id='uEmail';iE.placeholder='e-mail';iE.style.maxWidth='240px';iE.value=prev.email;
   const iS=h('input');iS.id='uSenha';iS.placeholder='senha inicial';iS.style.maxWidth='160px';iS.value=prev.senha;
   const iSel=h('select');iSel.id='uPapel';iSel.style.maxWidth='140px';
-  [['usuario','Usuário'],['gestor','Gestor'],['master','Master']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;iSel.appendChild(o);});
+  PAPEIS.forEach(([v,l])=>{const o=h('option','',l);o.value=v;iSel.appendChild(o);});
   iSel.value=prev.papel;
   const bC=h('button','btn','Criar usuário');bC.addEventListener('click',criarUsuario);
   [iN,iE,iS,iSel,bC].forEach(x=>row.appendChild(x));
@@ -403,7 +404,7 @@ function renderUsuarios(){
     tr.appendChild(h('td','',p.email||''));
     const tdP=h('td');
     const sel=h('select');sel.style.width='auto';
-    [['usuario','Usuário'],['gestor','Gestor'],['master','Master']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===p.papel)o.selected=true;sel.appendChild(o);});
+    PAPEIS.forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===p.papel)o.selected=true;sel.appendChild(o);});
     sel.addEventListener('change',async()=>{try{await patch('profiles','id=eq.'+p.id,{papel:sel.value});toast('Papel de '+(p.nome||p.email)+' atualizado');await carregar();sigUsuarios='';render();}catch(e){toast('Erro: '+e.message,'erro');}});
     tdP.appendChild(sel);tr.appendChild(tdP);
     tr.appendChild(h('td','',String(cards.filter(c=>c.dono_id===p.id).length)));
@@ -427,7 +428,6 @@ async function criarUsuario(){
     const ok=h('div','faixa','Conta criada: '+email+' · senha: '+senha+' · papel: '+papel);
     const cp=h('button','ghost','Copiar dados');
     cp.addEventListener('click',()=>{try{navigator.clipboard.writeText('Acesso: '+email+' / senha: '+senha);toast('Copiado');}catch(e){}});
-    res.appendChild(ok);res.appendChild(cp);
     $('uNome').value='';$('uEmail').value='';$('uSenha').value='';
     await carregar();sigUsuarios='';render();
     const r2=document.getElementById('uResultado');
