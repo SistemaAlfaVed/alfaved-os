@@ -57,7 +57,7 @@ main{padding:16px 0 60px}
 .colab{padding:14px;cursor:pointer}
 .colab:hover{border-color:var(--acc)}
 .colab.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(15,91,120,.22)}
-.board{display:grid;grid-template-columns:repeat(5,minmax(215px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
+.board{display:grid;auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
 .col{background:#e9ebee;border-radius:10px;padding:8px;min-height:220px;display:flex;flex-direction:column;gap:8px}
 .colhead{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 4px}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
@@ -99,7 +99,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2630;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:70}
 #toast.show{opacity:1}
 #toast.erro{background:#b42318}
-@media(max-width:700px){.board{grid-template-columns:repeat(5,80vw)}.searchbox input{width:140px}.logowrap{height:36px}.logoRow .logowrap{height:50px}}
+@media(max-width:700px){.board{grid-auto-columns:80vw}.searchbox input{width:140px}.logowrap{height:36px}.logoRow .logowrap{height:50px}}
 </style>
 </head>
 <body>
@@ -193,7 +193,7 @@ const $=id=>document.getElementById(id);
 function h(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
 function dt(s){if(!s)return '';const p=String(s).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s;}
 function digitando(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
-const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'em_desenvolvimento',nome:'Em desenvolvimento',cor:'#7a5af8'},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
+const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'em_desenvolvimento',nome:'Em desenvolvimento',cor:'#7a5af8',soProjeto:true},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
 const PAPEIS=[['usuario','Vendedor'],['projeto','Projeto'],['gestor','Gestor'],['master','Master']];
 const NOME_PAPEL={usuario:'Vendedor',projeto:'Projeto',gestor:'Gestor',master:'Master'};
 let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],notifs=[],notifsAll=[],visao=null,aba='visao',aberto=null,timer=null,mFotos=[],sigDrawer='',q='',fProg='',sigUsuarios='';
@@ -202,6 +202,11 @@ const ehMaster=()=>!!perfil&&perfil.papel==='master';
 const meuQuadro=()=>!!S&&visao===S.userId;
 const podeEditarQuadro=()=>!nivel()||meuQuadro();
 const ehColab=()=>p=>p.papel==='usuario'||p.papel==='projeto';
+function colsVisiveis(){
+  if(!perfil)return COLS;
+  if(perfil.papel==='projeto'||nivel())return COLS;
+  return COLS.filter(c=>!c.soProjeto);
+}
 function handleDe(p){return (p.email||'').split('@')[0].toLowerCase();}
 function nomeDe(id){if(S&&id===S.userId)return (perfil&&perfil.nome)||'Você';const p=profs.find(x=>x.id===id);return p?(p.nome||p.email):'—';}
 function mencoes(){return profs.filter(p=>p.papel==='gestor'||p.papel==='master');}
@@ -283,14 +288,19 @@ function sair(){stopPoll();S=null;perfil=null;aberto=null;profs=[];cards=[];coms
   $('viewApp').classList.add('hidden');$('viewLogin').classList.remove('hidden');
   $('notifArea').innerHTML='';$('senha').value='';}
 
-async function abrirApp(){
-  $('viewLogin').classList.add('hidden');
-  $('viewApp').classList.remove('hidden');
+function pintaPapel(){
+  if(!perfil)return;
   const pp=$('pillPapel');
   pp.textContent=NOME_PAPEL[perfil.papel]||'Vendedor';
   pp.className='pill '+(perfil.papel||'');
   $('areaGestor').classList.toggle('hidden',!nivel());
   $('btnExportar').classList.toggle('hidden',!nivel());
+}
+
+async function abrirApp(){
+  $('viewLogin').classList.add('hidden');
+  $('viewApp').classList.remove('hidden');
+  pintaPapel();
   aba=nivel()?'quadros':'quadro';
   visao=nivel()?S.userId:null;
   await carregar();
@@ -302,6 +312,8 @@ async function abrirApp(){
 async function carregar(){
   try{
     profs=await get('profiles','select=id,nome,email,papel&order=nome.asc')||[];
+    const eu=profs.find(p=>p.id===S.userId);
+    if(eu&&(eu.papel!==perfil.papel||eu.nome!==perfil.nome)){perfil.papel=eu.papel;perfil.nome=eu.nome;pintaPapel();}
     const qq='select=*&order=ordem.asc'+(nivel()?'':'&dono_id=eq.'+S.userId);
     cards=await get('cards',qq)||[];
     coms=await get('comments','select=*&order=criado_em.asc')||[];
@@ -437,7 +449,7 @@ function renderVisao(){
     const t=h('div','row');t.style.justifyContent='space-between';
     t.appendChild(h('b','',(p.nome||p.email)+(p.papel==='projeto'?' (Projeto)':'')));t.appendChild(h('span','mut small',String(meus.length)));
     el.appendChild(t);
-    el.appendChild(h('div','mut small',COLS.map(col=>col.nome.split(' ')[0]+' '+meus.filter(c=>c.coluna===col.id).length).join(' · ')));
+    el.appendChild(h('div','mut small',colsVisiveis().map(col=>col.nome.split(' ')[0]+' '+meus.filter(c=>c.coluna===col.id).length).join(' · ')));
     el.addEventListener('click',()=>{visao=p.id;aba='quadros';render();});
     g.appendChild(el);
   });
@@ -554,7 +566,16 @@ function renderUsuarios(){
     const tdP=h('td');
     const sel=h('select');sel.style.width='auto';
     PAPEIS.forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===p.papel)o.selected=true;sel.appendChild(o);});
-    sel.addEventListener('change',async()=>{try{await patch('profiles','id=eq.'+p.id,{papel:sel.value});toast('Papel de '+(p.nome||p.email)+' atualizado');await carregar();sigUsuarios='';render();}catch(e){toast('Erro: '+e.message,'erro');}});
+    sel.addEventListener('change',async()=>{
+      const antes=p.papel;
+      try{
+        const r=await patch('profiles','id=eq.'+p.id,{papel:sel.value});
+        if(!Array.isArray(r)||!r.length)throw new Error('nenhuma linha foi alterada (sem permissão)');
+        p.papel=r[0].papel||sel.value;
+        toast('Papel de '+(p.nome||p.email)+' agora é '+(NOME_PAPEL[p.papel]||p.papel));
+        await carregar();sigUsuarios='';render();
+      }catch(e){sel.value=antes;toast('Não foi possível alterar o papel: '+e.message,'erro');}
+    });
     tdP.appendChild(sel);tr.appendChild(tdP);
     tr.appendChild(h('td','',String(cards.filter(c=>c.dono_id===p.id).length)));
     const tdA=h('td');
@@ -603,7 +624,9 @@ function renderBoard(){
   else $('tituloQuadro').textContent='Selecione um usuário na aba Quadros';
   $('faixaRO').classList.toggle('hidden',editavel);
   if(!editavel)$('faixaRO').textContent='Somente leitura — você está vendo '+(visao==='todos'?'o quadro de todos os usuários':'o quadro de '+nomeDe(visao))+'. Volte em Quadros → Meu quadro para editar os seus.';
-  COLS.forEach(col=>{
+  const cs2=colsVisiveis();
+  board.style.gridTemplateColumns='repeat('+cs2.length+',minmax(0,1fr))';
+  cs2.forEach(col=>{
     const cs=lista.filter(c=>c.coluna===col.id).sort((a,b)=>(a.ordem||0)-(b.ordem||0));
     const colEl=h('div','col');
     const head=h('div','colhead');
