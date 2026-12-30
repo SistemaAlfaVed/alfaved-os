@@ -71,6 +71,8 @@ main{padding:16px 0 60px}
 .kowner{font-size:11px;color:var(--mut);margin-top:4px}
 .empty{font-size:12px;color:var(--mut);text-align:center;padding:14px 0}
 .faixa{background:#fff8dc;border:1px solid #f0d98a;color:#7a5b00;border-radius:8px;padding:9px 12px;font-size:13px;margin:8px 0}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:12px}
+.chk input{width:auto;margin:0}
 #drawerBg{position:fixed;inset:0;background:rgba(15,25,35,.35);z-index:20}
 .drawer{position:fixed;top:0;right:0;width:min(480px,100%);height:100%;background:#fff;border-left:1px solid var(--line);z-index:21;display:flex;flex-direction:column}
 .dhead{display:flex;justify-content:space-between;align-items:flex-start;padding:14px;border-bottom:1px solid var(--line)}
@@ -170,7 +172,8 @@ th{font-size:12px;color:var(--mut);font-weight:600}
     <div class='field'><label>Nome do cliente *</label><input id='mCliente' list='dlClientes'><datalist id='dlClientes'></datalist></div>
     <div class='field'><label>Cidade do cliente</label><input id='mCidade'></div>
     <div class='field'><label>Data da solicitação</label><input id='mData' type='date'></div>
-    <div class='field'><label>Data programada de entrega/execução *</label><input id='mProg' type='date'></div>
+    <div class='field'><label>Data programada de entrega/execução</label><input id='mProg' type='date'></div>
+    <label class='chk'><input type='checkbox' id='mAwait'><span>Aguardando programação do cliente</span></label>
     <div class='field'><label>Descrição da solicitação *</label><textarea id='mDesc'></textarea></div>
     <div class='field'><label>Fotos enviadas pelo cliente</label><input id='mFotos' type='file' accept='image/*' multiple><div id='mThumbs' class='row' style='margin-top:6px'></div></div>
     <div class='row' style='justify-content:flex-end'><button class='ghost' id='mCancelar'>Cancelar</button><button class='btn' id='mSalvar'>Criar solicitação</button></div>
@@ -230,6 +233,7 @@ function diffDias(iso){
   return Math.round((db-da)/86400000);
 }
 function statusDe(c){
+  if(c.aguardando_programacao)return {nome:'Aguardando programação do cliente',cor:'#7a5af8',bg:'#f5f3ff'};
   const d=diffDias(c.prazo);
   if(d===null)return {nome:'Sem data programada',cor:'#98a2b3',bg:'#ffffff'};
   if(d<0)return {nome:'Atrasada — '+dt(c.prazo),cor:'#d92d20',bg:'#fdf0ee'};
@@ -237,13 +241,15 @@ function statusDe(c){
   if(d<=2)return {nome:'Programada em até 2 dias',cor:'#f79009',bg:'#fff7ec'};
   return {nome:'Programada',cor:'#98a2b3',bg:'#ffffff'};
 }
-function urgDe(prazoISO){
+function urgDe(prazoISO,aguardando){
+  if(aguardando)return 'quatro_dias';
   const d=diffDias(prazoISO);
   if(d===null||d>4)return 'quatro_dias';
   if(d<=0)return 'emergencial';
   if(d<=2)return 'dois_dias';
   return 'quatro_dias';
 }
+function atrasada(c){if(c.aguardando_programacao)return false;const d=diffDias(c.prazo);return d!==null&&d<0;}
 function filtra(list){
   const termo=(q||'').trim().toLowerCase();
   if(!termo)return list;
@@ -405,11 +411,13 @@ function renderTabs(){
 function renderVisao(){
   const cont=$('tab_visao');cont.innerHTML='';
   const colabs=profs.filter(p=>p.papel==='usuario');
-  const atras=cards.filter(c=>{const d=diffDias(c.prazo);return d!==null&&d<0&&(c.coluna==='novas'||c.coluna==='enviadas');}).length;
+  const atras=cards.filter(c=>atrasada(c)&&(c.coluna==='novas'||c.coluna==='enviadas')).length;
+  const aguard=cards.filter(c=>c.aguardando_programacao).length;
   const k=h('div','kpis');
   const mk=(l,v,cap)=>{const b=h('div','box kpi');b.appendChild(h('div','l',l));b.appendChild(h('div','v',String(v)));b.appendChild(h('div','mut small',cap));return b;};
   k.appendChild(mk('Quadros',colabs.length,'Colaboradores ativos'));
   k.appendChild(mk('Solicitações',cards.length,'Total de OS registradas'));
+  k.appendChild(mk('Aguardando cliente',aguard,'Sem data programada ainda'));
   k.appendChild(mk('Atrasadas',atras,'Data programada já vencida'));
   cont.appendChild(k);
   if(ehMaster()){
@@ -438,14 +446,15 @@ function renderTodas(){
   cont.appendChild(h('h2','h2','Todas as solicitações'));
   cont.appendChild(h('p','mut small','Use a lupa no topo para buscar por palavra-chave ou nº da OS, ou filtre pela data programada.'));
   const bar=h('div','row');bar.style.marginBottom='10px';
-  const sel=h('select');sel.style.maxWidth='220px';
-  [['','Todas as datas programadas'],['atrasadas','Atrasadas'],['hoje','Programadas para hoje'],['7d','Próximos 7 dias']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===fProg)o.selected=true;sel.appendChild(o);});
+  const sel=h('select');sel.style.maxWidth='240px';
+  [['','Todas as datas programadas'],['atrasadas','Atrasadas'],['hoje','Programadas para hoje'],['7d','Próximos 7 dias'],['aguardando','Aguardando programação do cliente']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===fProg)o.selected=true;sel.appendChild(o);});
   sel.addEventListener('change',()=>{fProg=sel.value;renderTodas();});
   bar.appendChild(sel);cont.appendChild(bar);
   let list=filtra(cards.slice());
-  if(fProg==='atrasadas')list=list.filter(c=>{const d=diffDias(c.prazo);return d!==null&&d<0;});
-  if(fProg==='hoje')list=list.filter(c=>diffDias(c.prazo)===0);
-  if(fProg==='7d')list=list.filter(c=>{const d=diffDias(c.prazo);return d!==null&&d>=0&&d<=7;});
+  if(fProg==='atrasadas')list=list.filter(c=>atrasada(c));
+  if(fProg==='hoje')list=list.filter(c=>!c.aguardando_programacao&&diffDias(c.prazo)===0);
+  if(fProg==='7d')list=list.filter(c=>{if(c.aguardando_programacao)return false;const d=diffDias(c.prazo);return d!==null&&d>=0&&d<=7;});
+  if(fProg==='aguardando')list=list.filter(c=>c.aguardando_programacao);
   list.sort((a,b)=>b.os-a.os);
   const box=h('div','box');box.style.padding='8px 12px';
   const t=h('table');
@@ -456,7 +465,8 @@ function renderTodas(){
     tr.appendChild(h('td','',c.cliente||'—'));
     tr.appendChild(h('td','',c.cidade||'—'));
     tr.appendChild(h('td','',dt(c.data_solicitacao)));
-    const tdP=h('td');const st=statusDe(c);const d=h('span','dot');d.style.background=st.cor;tdP.appendChild(d);tdP.appendChild(h('span','',' '+(c.prazo?dt(c.prazo):'—')));tr.appendChild(tdP);
+    const tdP=h('td');const st=statusDe(c);const d=h('span','dot');d.style.background=st.cor;tdP.appendChild(d);
+    tdP.appendChild(h('span','',c.aguardando_programacao?' Aguardando cliente':(' '+(c.prazo?dt(c.prazo):'—'))));tr.appendChild(tdP);
     tr.appendChild(h('td','',nomeDe(c.dono_id)));
     const col=COLS.find(x=>x.id===c.coluna);tr.appendChild(h('td','',col?col.nome:'—'));
     tr.appendChild(h('td','',String(coms.filter(m=>m.card_id===c.id).length)));
@@ -612,11 +622,13 @@ function cardEl(c){
   el.style.borderLeftColor=st.cor;el.style.background=st.bg;
   const top=h('div','kcard-top');
   top.appendChild(h('span','osbadge','OS '+c.os));
-  const dd=diffDias(c.prazo);
-  if(dd!==null&&dd<0)top.appendChild(h('span','','! atrasada'));
+  if(atrasada(c))top.appendChild(h('span','','! atrasada'));
   el.appendChild(top);
   el.appendChild(h('div','kname',c.cliente||'(sem cliente)'));
-  el.appendChild(h('div','kmeta',(c.cidade?c.cidade+' · ':'')+'Programada '+(c.prazo?dt(c.prazo):'—')));
+  let meta=(c.cidade?c.cidade+' · ':'');
+  if(c.aguardando_programacao)meta+='Aguardando programação do cliente';
+  else meta+='Programada '+(c.prazo?dt(c.prazo):'—');
+  el.appendChild(h('div','kmeta',meta));
   if(nivel())el.appendChild(h('div','kowner',nomeDe(c.dono_id)));
   el.addEventListener('click',()=>{aberto=c;renderDrawer(true);$('drawer').classList.remove('hidden');$('drawerBg').classList.remove('hidden');});
   if(c.criado_por===S.userId&&podeEditarQuadro()){
@@ -646,7 +658,7 @@ function field(label,id,val,type,dis){
 }
 function renderDrawer(force){
   const c=aberto;if(!c)return;
-  const sig=JSON.stringify([c.id,c.atualizado_em,c.cliente,c.cidade,c.prazo,c.data_solicitacao,c.descricao,c.coluna,coms.filter(m=>m.card_id===c.id).length,anexos.filter(a=>a.card_id===c.id).length,profs.length]);
+  const sig=JSON.stringify([c.id,c.atualizado_em,c.cliente,c.cidade,c.prazo,c.aguardando_programacao,c.data_solicitacao,c.descricao,c.coluna,coms.filter(m=>m.card_id===c.id).length,anexos.filter(a=>a.card_id===c.id).length,profs.length]);
   if(!force&&sig===sigDrawer)return;
   sigDrawer=sig;
   const st=statusDe(c);
@@ -661,6 +673,8 @@ function renderDrawer(force){
   b.appendChild(field('Cidade','dCidade',c.cidade||'','text',!dono));
   b.appendChild(field('Data da solicitação','dData',(c.data_solicitacao||'').slice(0,10),'date',!dono));
   b.appendChild(field('Data programada de entrega/execução','dPrazo',(c.prazo||'').slice(0,10),'date',!dono));
+  const aw=h('label','chk');const awc=h('input');awc.type='checkbox';awc.id='dAwait';awc.checked=!!c.aguardando_programacao;awc.disabled=!dono;
+  aw.appendChild(awc);aw.appendChild(h('span','','Aguardando programação do cliente'));b.appendChild(aw);
   const fd=h('div','field');fd.appendChild(h('label','','Descrição'));
   if(dono){
     const ta=h('textarea');ta.id='dDesc';ta.value=c.descricao||'';ta.style.minHeight='60px';ta.style.overflow='hidden';ta.style.resize='vertical';
@@ -795,8 +809,9 @@ async function uploadArq(cardId,tipo,f){
 async function salvarCard(){
   const c=aberto;if(!c)return;
   const prog=$('dPrazo').value||null;
+  const aw=$('dAwait').checked;
   try{
-    await patch('cards','id=eq.'+c.id,{cliente:$('dCliente').value.trim(),cidade:$('dCidade').value.trim(),data_solicitacao:$('dData').value||null,prazo:prog,urgencia:urgDe(prog),descricao:$('dDesc').value,atualizado_em:new Date().toISOString()});
+    await patch('cards','id=eq.'+c.id,{cliente:$('dCliente').value.trim(),cidade:$('dCidade').value.trim(),data_solicitacao:$('dData').value||null,prazo:prog,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:$('dDesc').value,atualizado_em:new Date().toISOString()});
     await logAct(c.id,c.dono_id,'editou',(perfil.nome||'Alguém')+' atualizou a OS '+c.os);
     toast('Alterações salvas');await carregar();renderDrawer(true);render();
   }catch(e){toast('Erro ao salvar: '+e.message,'erro');}
@@ -828,7 +843,7 @@ async function abrirModal(){
   mFotos=[];$('mErr').textContent='';
   $('mCliente').value='';$('mCidade').value='';$('mDesc').value='';
   $('mData').value=hojeISO();
-  $('mProg').value='';
+  $('mProg').value='';$('mAwait').checked=false;
   $('mThumbs').innerHTML='';$('mFotos').value='';$('mOS').textContent='…';
   const dl=$('dlClientes');dl.innerHTML='';
   Array.from(new Set(cards.map(c=>c.cliente))).filter(Boolean).forEach(n=>{const o=h('option');o.value=n;dl.appendChild(o);});
@@ -837,15 +852,15 @@ async function abrirModal(){
 }
 function fecharModal(){$('modalBg').classList.add('hidden');}
 async function criarSolicitacao(){
-  const cliente=$('mCliente').value.trim(),desc=$('mDesc').value.trim(),prog=$('mProg').value;
+  const cliente=$('mCliente').value.trim(),desc=$('mDesc').value.trim(),prog=$('mProg').value,aw=$('mAwait').checked;
   $('mErr').textContent='';
   if(!cliente){$('mErr').textContent='Informe o nome do cliente.';return;}
-  if(!prog){$('mErr').textContent='Informe a data programada de entrega/execução.';return;}
+  if(!prog&&!aw){$('mErr').textContent='Informe a data programada de entrega/execução ou marque "Aguardando programação do cliente".';return;}
   if(!desc){$('mErr').textContent='Informe a descrição da solicitação.';return;}
   const data=$('mData').value||hojeISO();
   $('mSalvar').disabled=true;$('mSalvar').textContent='Criando...';
   try{
-    const r=await post('cards',{dono_id:S.userId,criado_por:S.userId,cliente,cidade:$('mCidade').value.trim(),data_solicitacao:data,prazo:prog,urgencia:urgDe(prog),descricao:desc,coluna:'novas',ordem:0});
+    const r=await post('cards',{dono_id:S.userId,criado_por:S.userId,cliente,cidade:$('mCidade').value.trim(),data_solicitacao:data,prazo:prog||null,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:desc,coluna:'novas',ordem:0});
     const c=Array.isArray(r)?r[0]:r;
     for(const f of mFotos){
       try{const cam=await uploadArq(c.id,'print',f);await post('attachments',{card_id:c.id,autor_id:S.userId,tipo:'print',nome:f.name,mime:f.type,tamanho:f.size,caminho:cam});}catch(e){}
@@ -858,9 +873,9 @@ async function criarSolicitacao(){
 }
 
 function exportarCSV(){
-  const linhas=[['OS','Cliente','Cidade','Data da solicitacao','Data programada','Colaborador','Coluna','Comentarios']];
+  const linhas=[['OS','Cliente','Cidade','Data da solicitacao','Data programada','Aguardando programacao do cliente','Colaborador','Coluna','Comentarios']];
   cards.slice().sort((a,b)=>a.os-b.os).forEach(c=>{
-    linhas.push([c.os,c.cliente||'',c.cidade||'',dt(c.data_solicitacao),dt(c.prazo),nomeDe(c.dono_id),(COLS.find(x=>x.id===c.coluna)||{}).nome||'',coms.filter(m=>m.card_id===c.id).length]);
+    linhas.push([c.os,c.cliente||'',c.cidade||'',dt(c.data_solicitacao),dt(c.prazo),c.aguardando_programacao?'Sim':'Não',nomeDe(c.dono_id),(COLS.find(x=>x.id===c.coluna)||{}).nome||'',coms.filter(m=>m.card_id===c.id).length]);
   });
   const csv=linhas.map(l=>l.map(v=>('"'+String(v==null?'':v).replace(/"/g,'""')+'"')).join(';')).join('\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
