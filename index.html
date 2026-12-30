@@ -550,6 +550,24 @@ function renderDrawer(force){
   const cb=h('button','btn','Comentar');cb.style.marginTop='6px';cb.addEventListener('click',addComentario);
   b.appendChild(cb);
 }
+function podeExcluirAnexo(a){
+  if(!perfil||!S)return false;
+  if(perfil.papel==='master'||perfil.papel==='gestor')return true;
+  if(a.autor_id===S.userId)return true;
+  const c=cards.find(x=>x.id===a.card_id);
+  return !!(c&&(c.criado_por===S.userId||c.dono_id===S.userId));
+}
+async function excluirAnexo(a){
+  const rot=a.tipo==='print'?'esta foto':'esta proposta';
+  if(!window.confirm('Excluir '+rot+' ('+(a.nome||'anexo')+')? Esta ação não pode ser desfeita.'))return;
+  try{
+    await del('attachments','id=eq.'+a.id);
+    try{await api('DELETE','/storage/v1/object/anexos/'+encodeURI(a.caminho));}catch(e){}
+    const c=cards.find(x=>x.id===a.card_id)||{};
+    await logAct(a.card_id,c.dono_id,'removeu',(perfil.nome||'Alguém')+' removeu '+(a.tipo==='print'?'uma foto':'uma proposta')+' da OS '+(c.os||''));
+    toast('Anexo excluído');await carregar();renderDrawer(true);
+  }catch(e){toast('Erro ao excluir anexo: '+e.message,'erro');}
+}
 async function mostrarAnexos(cardId){
   const cont=$('dAnexos');if(!cont)return;cont.innerHTML='';
   const list=anexos.filter(a=>a.card_id===cardId);
@@ -560,6 +578,13 @@ async function mostrarAnexos(cardId){
     if(a.tipo==='print'){el=h('img','thumb');el.alt=a.nome||'print';}
     else{el=h('a','small',a.nome||'proposta');el.href='#';el.target='_blank';}
     wrap.appendChild(el);wrap.appendChild(h('span','mut small',a.tipo==='print'?'Foto':'Proposta'));
+    if(podeExcluirAnexo(a)){
+      const bx=h('button','ghost','Remover');
+      bx.style.padding='4px 8px';bx.style.fontSize='12px';
+      bx.title='Excluir este anexo';
+      bx.addEventListener('click',()=>excluirAnexo(a));
+      wrap.appendChild(bx);
+    }
     cont.appendChild(wrap);
     try{
       const r=await fetch(SB_URL+'/storage/v1/object/sign/anexos/'+encodeURI(a.caminho),{method:'POST',headers:hdr({'Content-Type':'application/json'}),body:JSON.stringify({expiresIn:3600})});
