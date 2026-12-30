@@ -22,7 +22,7 @@ button{font-family:inherit;font-size:13px;cursor:pointer}
 .logoRow{text-align:center;margin-bottom:16px;line-height:0}
 .logoRow .logowrap{height:58px}
 .logowrap{display:inline-block;line-height:0;height:42px}
-.logowrap img.base{height:100%;width:auto;display:block;filter:brightness(0) saturate(100%) invert(24%) sepia(94%) saturate(2900%) hue-rotate(203deg) brightness(93%) contrast(101%)}
+.logowrap img.base{height:100%;width:auto;display:block}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
 input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
@@ -104,7 +104,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 <body>
 <section id='viewLogin'>
   <div class='box login'>
-    <div class='logoRow'><span class='logowrap'><img class='base' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onresize="" onerror="this.parentNode.parentNode.style.display='none';document.getElementById('loginTxt').classList.remove('hidden')"></span></div>
+    <div class='logoRow'><span class='logowrap'><img class='base' src='logo.png' alt='AlfaVed' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.style.filter='brightness(0) saturate(100%) invert(24%) sepia(94%) saturate(2900%) hue-rotate(203deg) brightness(93%) contrast(101%)';this.src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg';}else{this.parentNode.parentNode.style.display='none';document.getElementById('loginTxt').classList.remove('hidden');}"></span></div>
     <h1 id='loginTxt' class='hidden' style='margin:0 0 4px;font-size:20px'>AlfaVed</h1>
     <p class='mut small'>Entre com seu e-mail e senha.</p>
     <form id='formLogin' autocomplete='off'>
@@ -120,7 +120,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 <div id='viewApp' class='hidden'>
   <header class='top'><div class='wrap topin'>
     <div class='brand'>
-      <span class='logowrap'><img class='base' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('brandTxt').classList.remove('hidden')"></span>
+      <span class='logowrap'><img class='base' src='logo.png' alt='AlfaVed' onerror="if(!this.dataset.fb){this.dataset.fb=1;this.style.filter='brightness(0) saturate(100%) invert(24%) sepia(94%) saturate(2900%) hue-rotate(203deg) brightness(93%) contrast(101%)';this.src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg';}else{this.parentNode.style.display='none';document.getElementById('brandTxt').classList.remove('hidden');}"></span>
       <h1 id='brandTxt' class='hidden'>AlfaVed</h1>
     </div>
     <div class='row'>
