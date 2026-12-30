@@ -55,6 +55,7 @@ main{padding:16px 0 60px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .colab{padding:14px;cursor:pointer}
 .colab:hover{border-color:var(--acc)}
+.colab.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(15,91,120,.22)}
 .board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
 .col{background:#e9ebee;border-radius:10px;padding:8px;min-height:220px;display:flex;flex-direction:column;gap:8px}
 .colhead{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 4px}
@@ -203,6 +204,8 @@ const PAPEIS=[['usuario','Vendedor'],['gestor','Gestor'],['master','Master']];
 let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],notifs=[],notifsAll=[],visao=null,aba='visao',aberto=null,timer=null,mUrgSel='quatro_dias',mFotos=[],sigDrawer='',q='',fUrg='',soAtras=false,sigUsuarios='';
 const nivel=()=>!!perfil&&(perfil.papel==='master'||perfil.papel==='gestor');
 const ehMaster=()=>!!perfil&&perfil.papel==='master';
+const meuQuadro=()=>!!S&&visao===S.userId;
+const podeEditarQuadro=()=>!nivel()||meuQuadro();
 function handleDe(p){return (p.email||'').split('@')[0].toLowerCase();}
 function nomeDe(id){if(S&&id===S.userId)return (perfil&&perfil.nome)||'Você';const p=profs.find(x=>x.id===id);return p?(p.nome||p.email):'—';}
 function mencoes(){return profs.filter(p=>p.papel==='gestor'||p.papel==='master');}
@@ -266,8 +269,8 @@ async function abrirApp(){
   pp.className='pill '+(perfil.papel||'');
   $('areaGestor').classList.toggle('hidden',!nivel());
   $('btnExportar').classList.toggle('hidden',!nivel());
-  aba=nivel()?'visao':'quadro';
-  visao=null;
+  aba=nivel()?'quadros':'quadro';
+  visao=nivel()?S.userId:null;
   await carregar();
   render();
   renderNotifs();
@@ -478,13 +481,27 @@ function renderAtiv(){
 
 function renderQuadros(){
   const cont=$('tab_quadros');cont.innerHTML='';
-  cont.appendChild(h('h2','h2','Ver quadro de colaborador'));
-  cont.appendChild(h('p','mut small','Escolha um colaborador ou Todos para visualizar em somente leitura.'));
-  const ch=h('div','row');ch.style.marginBottom='10px';
-  const mk=(label,val)=>{const b=h('button','ghost',label);if(visao===val){b.style.background='var(--acc)';b.style.color='#fff';b.style.borderColor='var(--acc)';}b.addEventListener('click',()=>{visao=val;render();});return b;};
-  ch.appendChild(mk('Todos','todos'));
-  profs.filter(p=>p.papel==='usuario').forEach(p=>ch.appendChild(mk(p.nome||p.email,p.id)));
-  cont.appendChild(ch);
+  cont.appendChild(h('h2','h2','Quadros'));
+  cont.appendChild(h('p','mut small','Clique em um usuário para abrir o quadro dele. O seu quadro você edita normalmente; o dos outros abre em somente leitura.'));
+  const g=h('div','grid');
+  const mk=(label,sub,val)=>{
+    const el=h('div','box colab'+(visao===val?' sel':''));
+    const t=h('div','row');t.style.justifyContent='space-between';
+    t.appendChild(h('b','',label));
+    const n=(val==='todos')?cards.length:cards.filter(c=>c.dono_id===val).length;
+    t.appendChild(h('span','mut small',String(n)));
+    el.appendChild(t);
+    if(sub)el.appendChild(h('div','mut small',sub));
+    el.addEventListener('click',()=>{visao=val;render();});
+    return el;
+  };
+  g.appendChild(mk('Meu quadro','Você — '+(perfil.nome||perfil.email),S.userId));
+  g.appendChild(mk('Todos','Consolidado — todas as OS','todos'));
+  profs.filter(p=>p.id!==S.userId).forEach(p=>{
+    const papel=p.papel==='master'?'Master':(p.papel==='gestor'?'Gestor':'Vendedor');
+    g.appendChild(mk(p.nome||p.email,papel,p.id));
+  });
+  cont.appendChild(g);
 }
 
 function renderUsuarios(){
@@ -560,9 +577,14 @@ function listaDoQuadro(){
 function renderBoard(){
   const board=$('board');board.innerHTML='';
   const lista=listaDoQuadro();
-  $('tituloQuadro').textContent=nivel()?(visao?(visao==='todos'?'Quadro consolidado':'Quadro de '+nomeDe(visao)):'Selecione um colaborador'):'Meu quadro';
-  $('faixaRO').classList.toggle('hidden',!(nivel()&&visao));
-  if(nivel()&&visao)$('faixaRO').textContent='Você está visualizando '+(visao==='todos'?'todos os colaboradores':'o quadro de '+nomeDe(visao))+' — somente leitura.';
+  const editavel=podeEditarQuadro();
+  if(!nivel())$('tituloQuadro').textContent='Meu quadro';
+  else if(meuQuadro())$('tituloQuadro').textContent='Meu quadro';
+  else if(visao==='todos')$('tituloQuadro').textContent='Quadro consolidado';
+  else if(visao)$('tituloQuadro').textContent='Quadro de '+nomeDe(visao);
+  else $('tituloQuadro').textContent='Selecione um usuário na aba Quadros';
+  $('faixaRO').classList.toggle('hidden',editavel);
+  if(!editavel)$('faixaRO').textContent='Somente leitura — você está vendo '+(visao==='todos'?'o quadro de todos os usuários':'o quadro de '+nomeDe(visao))+'. Volte em Quadros → Meu quadro para editar os seus.';
   COLS.forEach(col=>{
     const cs=lista.filter(c=>c.coluna===col.id).sort((a,b)=>(a.ordem||0)-(b.ordem||0));
     const colEl=h('div','col');
@@ -574,8 +596,8 @@ function renderBoard(){
     cs.forEach(c=>body.appendChild(cardEl(c)));
     if(!cs.length)body.appendChild(h('div','empty','Nenhuma solicitação aqui'));
     colEl.appendChild(body);
-    colEl.addEventListener('dragover',e=>{if(!nivel())e.preventDefault();});
-    colEl.addEventListener('drop',e=>{if(nivel())return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id)moverCard(id,col.id);});
+    colEl.addEventListener('dragover',e=>{if(editavel)e.preventDefault();});
+    colEl.addEventListener('drop',e=>{if(!editavel)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id)moverCard(id,col.id);});
     board.appendChild(colEl);
   });
 }
@@ -591,7 +613,7 @@ function cardEl(c){
   el.appendChild(h('div','kmeta',(c.cidade?c.cidade+' · ':'')+'Prazo '+(c.prazo?dt(c.prazo):'—')));
   if(nivel())el.appendChild(h('div','kowner',nomeDe(c.dono_id)));
   el.addEventListener('click',()=>{aberto=c;renderDrawer(true);$('drawer').classList.remove('hidden');$('drawerBg').classList.remove('hidden');});
-  if(c.criado_por===S.userId){
+  if(c.criado_por===S.userId&&podeEditarQuadro()){
     el.draggable=true;
     el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',c.id);e.dataTransfer.effectAllowed='move';});
   }
