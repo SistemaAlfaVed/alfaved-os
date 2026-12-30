@@ -38,6 +38,7 @@ header.top{background:var(--panel);border-bottom:1px solid var(--line);padding:1
 .pill{font-size:12px;padding:5px 10px;border-radius:999px;background:#e8f1f5;color:var(--acc);font-weight:600}
 .pill.master{background:#0f5b78;color:#fff}
 .pill.gestor{background:#fff3dc;color:#8a5a00}
+.pill.projeto{background:#eef0ff;color:#4b3bd6}
 .searchbox{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px}
 .searchbox span{font-size:13px;color:var(--mut)}
 .searchbox input{border:0;outline:none;padding:5px 4px;width:210px;font-size:13px}
@@ -56,7 +57,7 @@ main{padding:16px 0 60px}
 .colab{padding:14px;cursor:pointer}
 .colab:hover{border-color:var(--acc)}
 .colab.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(15,91,120,.22)}
-.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(215px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
 .col{background:#e9ebee;border-radius:10px;padding:8px;min-height:220px;display:flex;flex-direction:column;gap:8px}
 .colhead{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:2px 4px}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
@@ -98,7 +99,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2630;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:70}
 #toast.show{opacity:1}
 #toast.erro{background:#b42318}
-@media(max-width:700px){.board{grid-template-columns:repeat(4,80vw)}.searchbox input{width:140px}.logowrap{height:36px}.logoRow .logowrap{height:50px}}
+@media(max-width:700px){.board{grid-template-columns:repeat(5,80vw)}.searchbox input{width:140px}.logowrap{height:36px}.logoRow .logowrap{height:50px}}
 </style>
 </head>
 <body>
@@ -171,6 +172,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
     <div class='osline'>OS: <b id='mOS'>…</b><div class='mut small'>Número gerado automaticamente — não pode ser alterado.</div></div>
     <div class='field'><label>Nome do cliente *</label><input id='mCliente' list='dlClientes'><datalist id='dlClientes'></datalist></div>
     <div class='field'><label>Cidade do cliente</label><input id='mCidade'></div>
+    <div class='field'><label>Vendedor responsável *</label><select id='mResp'></select></div>
     <div class='field'><label>Data da solicitação</label><input id='mData' type='date'></div>
     <div class='field'><label>Data programada de entrega/execução</label><input id='mProg' type='date'></div>
     <label class='chk'><input type='checkbox' id='mAwait'><span>Aguardando programação do cliente</span></label>
@@ -191,13 +193,15 @@ const $=id=>document.getElementById(id);
 function h(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
 function dt(s){if(!s)return '';const p=String(s).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s;}
 function digitando(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
-const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
-const PAPEIS=[['usuario','Vendedor'],['gestor','Gestor'],['master','Master']];
+const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'em_desenvolvimento',nome:'Em desenvolvimento',cor:'#7a5af8'},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
+const PAPEIS=[['usuario','Vendedor'],['projeto','Projeto'],['gestor','Gestor'],['master','Master']];
+const NOME_PAPEL={usuario:'Vendedor',projeto:'Projeto',gestor:'Gestor',master:'Master'};
 let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],notifs=[],notifsAll=[],visao=null,aba='visao',aberto=null,timer=null,mFotos=[],sigDrawer='',q='',fProg='',sigUsuarios='';
 const nivel=()=>!!perfil&&(perfil.papel==='master'||perfil.papel==='gestor');
 const ehMaster=()=>!!perfil&&perfil.papel==='master';
 const meuQuadro=()=>!!S&&visao===S.userId;
 const podeEditarQuadro=()=>!nivel()||meuQuadro();
+const ehColab=()=>p=>p.papel==='usuario'||p.papel==='projeto';
 function handleDe(p){return (p.email||'').split('@')[0].toLowerCase();}
 function nomeDe(id){if(S&&id===S.userId)return (perfil&&perfil.nome)||'Você';const p=profs.find(x=>x.id===id);return p?(p.nome||p.email):'—';}
 function mencoes(){return profs.filter(p=>p.papel==='gestor'||p.papel==='master');}
@@ -283,7 +287,7 @@ async function abrirApp(){
   $('viewLogin').classList.add('hidden');
   $('viewApp').classList.remove('hidden');
   const pp=$('pillPapel');
-  pp.textContent=perfil.papel==='master'?'Master':(perfil.papel==='gestor'?'Gestor':'Vendedor');
+  pp.textContent=NOME_PAPEL[perfil.papel]||'Vendedor';
   pp.className='pill '+(perfil.papel||'');
   $('areaGestor').classList.toggle('hidden',!nivel());
   $('btnExportar').classList.toggle('hidden',!nivel());
@@ -410,8 +414,8 @@ function renderTabs(){
 
 function renderVisao(){
   const cont=$('tab_visao');cont.innerHTML='';
-  const colabs=profs.filter(p=>p.papel==='usuario');
-  const atras=cards.filter(c=>atrasada(c)&&(c.coluna==='novas'||c.coluna==='enviadas')).length;
+  const colabs=profs.filter(ehColab());
+  const atras=cards.filter(c=>atrasada(c)&&(c.coluna==='novas'||c.coluna==='em_desenvolvimento'||c.coluna==='enviadas')).length;
   const aguard=cards.filter(c=>c.aguardando_programacao).length;
   const k=h('div','kpis');
   const mk=(l,v,cap)=>{const b=h('div','box kpi');b.appendChild(h('div','l',l));b.appendChild(h('div','v',String(v)));b.appendChild(h('div','mut small',cap));return b;};
@@ -422,22 +426,22 @@ function renderVisao(){
   cont.appendChild(k);
   if(ehMaster()){
     const pc={};profs.forEach(p=>{pc[p.papel]=(pc[p.papel]||0)+1;});
-    cont.appendChild(h('div','mut small','Contas: '+(pc.master||0)+' master · '+(pc.gestor||0)+' gestor(es) · '+(pc.usuario||0)+' vendedor(es)'));
+    cont.appendChild(h('div','mut small','Contas: '+(pc.master||0)+' master · '+(pc.gestor||0)+' gestor(es) · '+(pc.usuario||0)+' vendedor(es) · '+(pc.projeto||0)+' projeto'));
   }
   cont.appendChild(h('h2','h2','Colaboradores'));
-  cont.appendChild(h('p','mut small','Resumo do quadro de cada vendedor. Clique em um cartão para ver o quadro dele.'));
+  cont.appendChild(h('p','mut small','Resumo do quadro de cada colaborador. Clique em um cartão para ver o quadro dele.'));
   const g=h('div','grid');
   colabs.forEach(p=>{
     const meus=cards.filter(c=>c.dono_id===p.id);
     const el=h('div','box colab');
     const t=h('div','row');t.style.justifyContent='space-between';
-    t.appendChild(h('b','',p.nome||p.email));t.appendChild(h('span','mut small',String(meus.length)));
+    t.appendChild(h('b','',(p.nome||p.email)+(p.papel==='projeto'?' (Projeto)':'')));t.appendChild(h('span','mut small',String(meus.length)));
     el.appendChild(t);
     el.appendChild(h('div','mut small',COLS.map(col=>col.nome.split(' ')[0]+' '+meus.filter(c=>c.coluna===col.id).length).join(' · ')));
     el.addEventListener('click',()=>{visao=p.id;aba='quadros';render();});
     g.appendChild(el);
   });
-  if(!colabs.length)g.appendChild(h('div','mut','Nenhum vendedor cadastrado ainda.'));
+  if(!colabs.length)g.appendChild(h('div','mut','Nenhum colaborador cadastrado ainda.'));
   cont.appendChild(g);
 }
 
@@ -458,7 +462,7 @@ function renderTodas(){
   list.sort((a,b)=>b.os-a.os);
   const box=h('div','box');box.style.padding='8px 12px';
   const t=h('table');
-  const hr=h('tr');['OS','Cliente','Cidade','Data da solicitação','Data programada','Colaborador','Coluna','Comentários'].forEach(x=>hr.appendChild(h('th','',x)));t.appendChild(hr);
+  const hr=h('tr');['OS','Cliente','Cidade','Data da solicitação','Data programada','Vendedor responsável','Coluna','Comentários'].forEach(x=>hr.appendChild(h('th','',x)));t.appendChild(hr);
   list.forEach(c=>{
     const tr=h('tr');
     tr.appendChild(h('td','',String(c.os)));
@@ -513,8 +517,7 @@ function renderQuadros(){
   g.appendChild(mk('Meu quadro','Você — '+(perfil.nome||perfil.email),S.userId));
   g.appendChild(mk('Todos','Consolidado — todas as OS','todos'));
   profs.filter(p=>p.id!==S.userId).forEach(p=>{
-    const papel=p.papel==='master'?'Master':(p.papel==='gestor'?'Gestor':'Vendedor');
-    g.appendChild(mk(p.nome||p.email,papel,p.id));
+    g.appendChild(mk(p.nome||p.email,NOME_PAPEL[p.papel]||'Vendedor',p.id));
   });
   cont.appendChild(g);
 }
@@ -571,7 +574,7 @@ async function criarUsuario(){
   if(!email||!senha){res.appendChild(h('div','err','Informe e-mail e senha.'));return;}
   try{
     await rpc('criar_usuario',{p_email:email,p_nome:nome,p_papel:papel,p_senha:senha});
-    const ok=h('div','faixa','Conta criada: '+email+' · senha: '+senha+' · papel: '+papel);
+    const ok=h('div','faixa','Conta criada: '+email+' · senha: '+senha+' · papel: '+(NOME_PAPEL[papel]||papel));
     const cp=h('button','ghost','Copiar dados');
     cp.addEventListener('click',()=>{try{navigator.clipboard.writeText('Acesso: '+email+' / senha: '+senha);toast('Copiado');}catch(e){}});
     $('uNome').value='';$('uEmail').value='';$('uSenha').value='';
@@ -629,7 +632,7 @@ function cardEl(c){
   if(c.aguardando_programacao)meta+='Aguardando programação do cliente';
   else meta+='Programada '+(c.prazo?dt(c.prazo):'—');
   el.appendChild(h('div','kmeta',meta));
-  if(nivel())el.appendChild(h('div','kowner',nomeDe(c.dono_id)));
+  el.appendChild(h('div','kowner',nomeDe(c.dono_id)));
   el.addEventListener('click',()=>{aberto=c;renderDrawer(true);$('drawer').classList.remove('hidden');$('drawerBg').classList.remove('hidden');});
   if(c.criado_por===S.userId&&podeEditarQuadro()){
     el.draggable=true;
@@ -658,7 +661,7 @@ function field(label,id,val,type,dis){
 }
 function renderDrawer(force){
   const c=aberto;if(!c)return;
-  const sig=JSON.stringify([c.id,c.atualizado_em,c.cliente,c.cidade,c.prazo,c.aguardando_programacao,c.data_solicitacao,c.descricao,c.coluna,coms.filter(m=>m.card_id===c.id).length,anexos.filter(a=>a.card_id===c.id).length,profs.length]);
+  const sig=JSON.stringify([c.id,c.atualizado_em,c.cliente,c.cidade,c.dono_id,c.prazo,c.aguardando_programacao,c.data_solicitacao,c.descricao,c.coluna,coms.filter(m=>m.card_id===c.id).length,anexos.filter(a=>a.card_id===c.id).length,profs.length]);
   if(!force&&sig===sigDrawer)return;
   sigDrawer=sig;
   const st=statusDe(c);
@@ -671,6 +674,12 @@ function renderDrawer(force){
   if(!dono)b.appendChild(h('div','faixa','Somente leitura — apenas quem criou pode alterar. Use os comentários para responder.'));
   b.appendChild(field('Cliente','dCliente',c.cliente,'text',!dono));
   b.appendChild(field('Cidade','dCidade',c.cidade||'','text',!dono));
+  const fr=h('div','field');fr.appendChild(h('label','','Vendedor responsável'));
+  const sr=h('select');sr.id='dResp';sr.disabled=!dono;
+  const optsResp=profs.filter(ehColab());
+  if(!optsResp.some(p=>p.id===c.dono_id))optsResp.push({id:c.dono_id,nome:nomeDe(c.dono_id),papel:''});
+  optsResp.forEach(p=>{const o=h('option','',p.nome||p.email);o.value=p.id;if(p.id===c.dono_id)o.selected=true;sr.appendChild(o);});
+  fr.appendChild(sr);b.appendChild(fr);
   b.appendChild(field('Data da solicitação','dData',(c.data_solicitacao||'').slice(0,10),'date',!dono));
   b.appendChild(field('Data programada de entrega/execução','dPrazo',(c.prazo||'').slice(0,10),'date',!dono));
   const aw=h('label','chk');const awc=h('input');awc.type='checkbox';awc.id='dAwait';awc.checked=!!c.aguardando_programacao;awc.disabled=!dono;
@@ -810,9 +819,10 @@ async function salvarCard(){
   const c=aberto;if(!c)return;
   const prog=$('dPrazo').value||null;
   const aw=$('dAwait').checked;
+  const resp=$('dResp').value||c.dono_id;
   try{
-    await patch('cards','id=eq.'+c.id,{cliente:$('dCliente').value.trim(),cidade:$('dCidade').value.trim(),data_solicitacao:$('dData').value||null,prazo:prog,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:$('dDesc').value,atualizado_em:new Date().toISOString()});
-    await logAct(c.id,c.dono_id,'editou',(perfil.nome||'Alguém')+' atualizou a OS '+c.os);
+    await patch('cards','id=eq.'+c.id,{cliente:$('dCliente').value.trim(),cidade:$('dCidade').value.trim(),dono_id:resp,data_solicitacao:$('dData').value||null,prazo:prog,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:$('dDesc').value,atualizado_em:new Date().toISOString()});
+    await logAct(c.id,resp,'editou',(perfil.nome||'Alguém')+' atualizou a OS '+c.os);
     toast('Alterações salvas');await carregar();renderDrawer(true);render();
   }catch(e){toast('Erro ao salvar: '+e.message,'erro');}
 }
@@ -839,11 +849,21 @@ async function addComentario(){
   }catch(e){toast('Erro ao comentar: '+e.message,'erro');}
 }
 
+function opcoesResponsavel(){
+  const sel=$('mResp');
+  if(!sel)return;
+  const lista=profs.filter(ehColab());
+  if(!lista.some(p=>p.id===S.userId))lista.unshift({id:S.userId,nome:(perfil.nome||perfil.email||'Você'),papel:perfil.papel});
+  sel.innerHTML='';
+  lista.forEach(p=>{const o=h('option','',(p.nome||p.email));o.value=p.id;sel.appendChild(o);});
+  sel.value=S.userId;
+}
 async function abrirModal(){
   mFotos=[];$('mErr').textContent='';
   $('mCliente').value='';$('mCidade').value='';$('mDesc').value='';
   $('mData').value=hojeISO();
   $('mProg').value='';$('mAwait').checked=false;
+  opcoesResponsavel();
   $('mThumbs').innerHTML='';$('mFotos').value='';$('mOS').textContent='…';
   const dl=$('dlClientes');dl.innerHTML='';
   Array.from(new Set(cards.map(c=>c.cliente))).filter(Boolean).forEach(n=>{const o=h('option');o.value=n;dl.appendChild(o);});
@@ -853,19 +873,21 @@ async function abrirModal(){
 function fecharModal(){$('modalBg').classList.add('hidden');}
 async function criarSolicitacao(){
   const cliente=$('mCliente').value.trim(),desc=$('mDesc').value.trim(),prog=$('mProg').value,aw=$('mAwait').checked;
+  const resp=$('mResp').value||S.userId;
   $('mErr').textContent='';
   if(!cliente){$('mErr').textContent='Informe o nome do cliente.';return;}
+  if(!resp){$('mErr').textContent='Informe o vendedor responsável.';return;}
   if(!prog&&!aw){$('mErr').textContent='Informe a data programada de entrega/execução ou marque "Aguardando programação do cliente".';return;}
   if(!desc){$('mErr').textContent='Informe a descrição da solicitação.';return;}
   const data=$('mData').value||hojeISO();
   $('mSalvar').disabled=true;$('mSalvar').textContent='Criando...';
   try{
-    const r=await post('cards',{dono_id:S.userId,criado_por:S.userId,cliente,cidade:$('mCidade').value.trim(),data_solicitacao:data,prazo:prog||null,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:desc,coluna:'novas',ordem:0});
+    const r=await post('cards',{dono_id:resp,criado_por:S.userId,cliente,cidade:$('mCidade').value.trim(),data_solicitacao:data,prazo:prog||null,aguardando_programacao:aw,urgencia:urgDe(prog,aw),descricao:desc,coluna:'novas',ordem:0});
     const c=Array.isArray(r)?r[0]:r;
     for(const f of mFotos){
       try{const cam=await uploadArq(c.id,'print',f);await post('attachments',{card_id:c.id,autor_id:S.userId,tipo:'print',nome:f.name,mime:f.type,tamanho:f.size,caminho:cam});}catch(e){}
     }
-    await logAct(c.id,c.dono_id,'criou',(perfil.nome||'Alguém')+' criou a OS '+c.os+' — '+cliente);
+    await logAct(c.id,resp,'criou',(perfil.nome||'Alguém')+' criou a OS '+c.os+' — '+cliente+' (responsável: '+nomeDe(resp)+')');
     fecharModal();toast('Solicitação criada — OS '+c.os);
     await carregar();render();
   }catch(e){$('mErr').textContent='Erro: '+e.message;}
@@ -873,7 +895,7 @@ async function criarSolicitacao(){
 }
 
 function exportarCSV(){
-  const linhas=[['OS','Cliente','Cidade','Data da solicitacao','Data programada','Aguardando programacao do cliente','Colaborador','Coluna','Comentarios']];
+  const linhas=[['OS','Cliente','Cidade','Data da solicitacao','Data programada','Aguardando programacao do cliente','Vendedor responsavel','Coluna','Comentarios']];
   cards.slice().sort((a,b)=>a.os-b.os).forEach(c=>{
     linhas.push([c.os,c.cliente||'',c.cidade||'',dt(c.data_solicitacao),dt(c.prazo),c.aguardando_programacao?'Sim':'Não',nomeDe(c.dono_id),(COLS.find(x=>x.id===c.coluna)||{}).nome||'',coms.filter(m=>m.card_id===c.id).length]);
   });
