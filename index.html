@@ -19,14 +19,12 @@ button{font-family:inherit;font-size:13px;cursor:pointer}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px}
 #viewLogin{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:50px 14px}
 .login{width:100%;max-width:390px;padding:22px}
-.login .logowrap{margin-bottom:16px;height:56px}
-.logowrap{position:relative;display:inline-block;line-height:0;height:40px}
-.logowrap .sizer{height:100%;width:auto;display:block;visibility:hidden}
-.logowrap .layer{position:absolute;inset:0;pointer-events:none;-webkit-mask:url("https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg") center/contain no-repeat;mask:url("https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg") center/contain no-repeat}
-.logowrap .azul{background:#0056d2}
-.logowrap .verm{background:#e60000}
-.logowrap .ved{clip-path:polygon(71% 4%,100% 4%,100% 55%,71% 55%)}
-.logowrap .tri{clip-path:polygon(11% 89%,27% 89%,18.5% 57%)}
+.login .logowrap{margin-bottom:18px;height:62px}
+.logowrap{position:relative;display:inline-block;line-height:0;height:44px}
+.logowrap img.base{height:100%;width:auto;display:block;filter:brightness(0) saturate(100%) invert(24%) sepia(94%) saturate(2900%) hue-rotate(203deg) brightness(93%) contrast(101%)}
+.logowrap img.over{position:absolute;left:0;top:0;height:100%;width:auto;pointer-events:none;filter:brightness(0) saturate(100%) invert(12%) sepia(98%) saturate(6600%) hue-rotate(1deg) brightness(98%) contrast(118%)}
+.logowrap img.ved{clip-path:polygon(68% 15%,96% 15%,96% 54%,68% 54%)}
+.logowrap img.tri{clip-path:polygon(13% 79%,30% 79%,21.5% 55%)}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
 input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
@@ -102,13 +100,13 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2630;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:70}
 #toast.show{opacity:1}
 #toast.erro{background:#b42318}
-@media(max-width:700px){.board{grid-template-columns:repeat(4,80vw)}.searchbox input{width:140px}.logowrap{height:34px}.login .logowrap{height:46px}}
+@media(max-width:700px){.board{grid-template-columns:repeat(4,80vw)}.searchbox input{width:140px}.logowrap{height:38px}.login .logowrap{height:52px}}
 </style>
 </head>
 <body>
 <section id='viewLogin'>
   <div class='box login'>
-    <div class='logowrap'><img class='sizer' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('loginTxt').classList.remove('hidden')"><span class='layer azul'></span><span class='layer verm ved'></span><span class='layer verm tri'></span></div>
+    <div class='logowrap'><img class='base' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('loginTxt').classList.remove('hidden')"><img class='over ved' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt=''><img class='over tri' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt=''></div>
     <h1 id='loginTxt' class='hidden' style='margin:0 0 4px;font-size:20px'>AlfaVed</h1>
     <p class='mut small'>Entre com seu e-mail e senha.</p>
     <form id='formLogin' autocomplete='off'>
@@ -124,7 +122,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 <div id='viewApp' class='hidden'>
   <header class='top'><div class='wrap topin'>
     <div class='brand'>
-      <span class='logowrap'><img class='sizer' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('brandTxt').classList.remove('hidden')"><span class='layer azul'></span><span class='layer verm ved'></span><span class='layer verm tri'></span></span>
+      <span class='logowrap'><img class='base' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('brandTxt').classList.remove('hidden')"><img class='over ved' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt=''><img class='over tri' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt=''></span>
       <h1 id='brandTxt' class='hidden'>AlfaVed</h1>
     </div>
     <div class='row'>
