@@ -165,9 +165,10 @@ const SB_ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJl
 const $=id=>document.getElementById(id);
 function h(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
 function dt(s){if(!s)return '';const p=String(s).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:s;}
+function digitando(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
 const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
 const URG={emergencial:{nome:'Emergencial',cor:'#d92d20',bg:'#fdf0ee'},dois_dias:{nome:'Até 2 dias úteis',cor:'#f79009',bg:'#fff7ec'},quatro_dias:{nome:'Até 4 dias úteis',cor:'#98a2b3',bg:'#ffffff'}};
-let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],visao=null,aba='visao',aberto=null,timer=null,mUrgSel='quatro_dias',mFotos=[],sigDrawer='',busca='',fUrg='',soAtras=false;
+let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],visao=null,aba='visao',aberto=null,timer=null,mUrgSel='quatro_dias',mFotos=[],sigDrawer='',busca='',fUrg='',soAtras=false,sigUsuarios='';
 const nivel=()=>!!perfil&&(perfil.papel==='master'||perfil.papel==='gestor');
 const ehMaster=()=>!!perfil&&perfil.papel==='master';
 function nomeDe(id){if(S&&id===S.userId)return (perfil&&perfil.nome)||'Você';const p=profs.find(x=>x.id===id);return p?(p.nome||p.email):'—';}
@@ -207,7 +208,7 @@ async function entrar(){
   finally{b.disabled=false;b.textContent='Entrar';}
 }
 
-function sair(){stopPoll();S=null;perfil=null;aberto=null;profs=[];cards=[];coms=[];anexos=[];acts=[];
+function sair(){stopPoll();S=null;perfil=null;aberto=null;profs=[];cards=[];coms=[];anexos=[];acts=[];sigUsuarios='';
   $('drawer').classList.add('hidden');$('drawerBg').classList.add('hidden');
   $('viewApp').classList.add('hidden');$('viewLogin').classList.remove('hidden');
   $('senha').value='';}
@@ -237,7 +238,7 @@ async function carregar(){
     acts=await get('activity','select=*&order=criado_em.desc&limit=200')||[];
   }catch(e){toast('Falha ao carregar: '+e.message,'erro');}
 }
-function iniciarPoll(){stopPoll();timer=setInterval(async()=>{if(document.visibilityState!=='visible')return;if(!S)return;await carregar();render();},4000);}
+function iniciarPoll(){stopPoll();timer=setInterval(async()=>{if(document.visibilityState!=='visible')return;if(!S)return;if(digitando())return;await carregar();render();},4000);}
 function stopPoll(){if(timer)clearInterval(timer);timer=null;}
 
 function render(){
@@ -248,7 +249,10 @@ function render(){
     if(aba==='todas')renderTodas();
     if(aba==='ativ')renderAtiv();
     if(aba==='quadros')renderQuadros();
-    if(aba==='usuarios')renderUsuarios();
+    if(aba==='usuarios'){
+      const s=JSON.stringify(profs.map(p=>[p.id,p.nome,p.email,p.papel]));
+      if(s!==sigUsuarios){sigUsuarios=s;renderUsuarios();}
+    }
     $('areaBoard').classList.toggle('hidden',aba!=='quadros');
   }else{
     $('areaGestor').classList.add('hidden');
@@ -262,7 +266,7 @@ function renderTabs(){
   const tabs=[['visao','Visão geral'],['todas','Todas as solicitações'],['ativ','Atividade geral'],['quadros','Quadros']];
   if(ehMaster())tabs.push(['usuarios','Usuários']);
   const nav=$('tabs');nav.innerHTML='';
-  tabs.forEach(([k,l])=>{const b=h('button','tab',l);b.setAttribute('aria-selected',String(aba===k));b.addEventListener('click',()=>{aba=k;render();});nav.appendChild(b);});
+  tabs.forEach(([k,l])=>{const b=h('button','tab',l);b.setAttribute('aria-selected',String(aba===k));b.addEventListener('click',()=>{aba=k;if(k==='usuarios')sigUsuarios='';render();});nav.appendChild(b);});
 }
 
 function renderVisao(){
@@ -369,21 +373,26 @@ function renderQuadros(){
 }
 
 function renderUsuarios(){
-  const cont=$('tab_usuarios');cont.innerHTML='';
+  const cont=$('tab_usuarios');
+  const gv=id=>{const e=document.getElementById(id);return e?e.value:'';};
+  const prev={nome:gv('uNome'),email:gv('uEmail'),senha:gv('uSenha'),papel:gv('uPapel')||'usuario'};
+  const prevRes=document.getElementById('uResultado')?document.getElementById('uResultado').innerHTML:'';
+  cont.innerHTML='';
   cont.appendChild(h('h2','h2','Usuários'));
   cont.appendChild(h('p','mut small','Apenas a conta master vê esta aba. Crie contas, altere papéis e redefina senhas.'));
   const form=h('div','box');form.style.padding='14px';form.style.margin='12px 0';
   form.appendChild(h('b','','Novo usuário'));
   const row=h('div','row');row.style.marginTop='10px';
-  const iN=h('input');iN.id='uNome';iN.placeholder='Nome';iN.style.maxWidth='180px';
-  const iE=h('input');iE.id='uEmail';iE.placeholder='e-mail';iE.style.maxWidth='240px';
-  const iS=h('input');iS.id='uSenha';iS.placeholder='senha inicial';iS.style.maxWidth='160px';
+  const iN=h('input');iN.id='uNome';iN.placeholder='Nome';iN.style.maxWidth='180px';iN.value=prev.nome;
+  const iE=h('input');iE.id='uEmail';iE.placeholder='e-mail';iE.style.maxWidth='240px';iE.value=prev.email;
+  const iS=h('input');iS.id='uSenha';iS.placeholder='senha inicial';iS.style.maxWidth='160px';iS.value=prev.senha;
   const iSel=h('select');iSel.id='uPapel';iSel.style.maxWidth='140px';
   [['usuario','Usuário'],['gestor','Gestor'],['master','Master']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;iSel.appendChild(o);});
+  iSel.value=prev.papel;
   const bC=h('button','btn','Criar usuário');bC.addEventListener('click',criarUsuario);
   [iN,iE,iS,iSel,bC].forEach(x=>row.appendChild(x));
   form.appendChild(row);
-  const res=h('div');res.id='uResultado';form.appendChild(res);
+  const res=h('div');res.id='uResultado';res.innerHTML=prevRes;form.appendChild(res);
   cont.appendChild(form);
   const box=h('div','box');box.style.padding='8px 12px';
   const t=h('table');
@@ -395,7 +404,7 @@ function renderUsuarios(){
     const tdP=h('td');
     const sel=h('select');sel.style.width='auto';
     [['usuario','Usuário'],['gestor','Gestor'],['master','Master']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===p.papel)o.selected=true;sel.appendChild(o);});
-    sel.addEventListener('change',async()=>{try{await patch('profiles','id=eq.'+p.id,{papel:sel.value});toast('Papel de '+(p.nome||p.email)+' atualizado');await carregar();renderUsuarios();}catch(e){toast('Erro: '+e.message,'erro');}});
+    sel.addEventListener('change',async()=>{try{await patch('profiles','id=eq.'+p.id,{papel:sel.value});toast('Papel de '+(p.nome||p.email)+' atualizado');await carregar();sigUsuarios='';render();}catch(e){toast('Erro: '+e.message,'erro');}});
     tdP.appendChild(sel);tr.appendChild(tdP);
     tr.appendChild(h('td','',String(cards.filter(c=>c.dono_id===p.id).length)));
     const tdA=h('td');
@@ -420,7 +429,9 @@ async function criarUsuario(){
     cp.addEventListener('click',()=>{try{navigator.clipboard.writeText('Acesso: '+email+' / senha: '+senha);toast('Copiado');}catch(e){}});
     res.appendChild(ok);res.appendChild(cp);
     $('uNome').value='';$('uEmail').value='';$('uSenha').value='';
-    await carregar();render();
+    await carregar();sigUsuarios='';render();
+    const r2=document.getElementById('uResultado');
+    if(r2){r2.appendChild(ok);r2.appendChild(cp);}
   }catch(e){res.appendChild(h('div','err','Erro: '+e.message));}
 }
 
