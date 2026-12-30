@@ -19,8 +19,11 @@ button{font-family:inherit;font-size:13px;cursor:pointer}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px}
 #viewLogin{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:50px 14px}
 .login{width:100%;max-width:390px;padding:22px}
-.login h1{margin:0 0 4px;font-size:20px}
-.logo{height:46px;width:auto;display:block;margin-bottom:10px}
+.login .logowrap{margin-bottom:16px;width:100%;padding:16px 20px}
+.login .logo{height:40px}
+.logo{display:block;width:auto}
+.logowrap{background:#0f5b78;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:7px 12px}
+.logowrap .logo{height:30px}
 .field{margin-bottom:12px}
 .field label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
 input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
@@ -32,7 +35,6 @@ textarea{min-height:78px;resize:vertical}
 header.top{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 0;position:sticky;top:0;z-index:5}
 .topin{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px}
-.brand .logo{height:38px;margin:0}
 .brand h1{margin:0;font-size:17px}
 .pill{font-size:12px;padding:5px 10px;border-radius:999px;background:#e8f1f5;color:var(--acc);font-weight:600}
 .pill.master{background:#0f5b78;color:#fff}
@@ -103,8 +105,8 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 <body>
 <section id='viewLogin'>
   <div class='box login'>
-    <img class='logo' id='logoLogin' src='logo.png' alt='AlfaVed' onerror="this.style.display='none'">
-    <h1>AlfaVed</h1>
+    <div class='logowrap'><img class='logo' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('loginTxt').classList.remove('hidden')"></div>
+    <h1 id='loginTxt' class='hidden' style='margin:0 0 4px;font-size:20px'>AlfaVed</h1>
     <p class='mut small'>Entre com seu e-mail e senha.</p>
     <form id='formLogin' autocomplete='off'>
       <div class='field'><label>E-mail</label><input id='email' type='email' placeholder='seu@alfaved.com.br'></div>
@@ -118,7 +120,10 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 
 <div id='viewApp' class='hidden'>
   <header class='top'><div class='wrap topin'>
-    <div class='brand'><img class='logo' src='logo.png' alt='AlfaVed' onerror="this.style.display='none'"><h1>AlfaVed <span class='mut small' style='font-weight:400'>— Alfaved OS</span></h1></div>
+    <div class='brand'>
+      <span class='logowrap'><img class='logo' src='https://www.alfaved.com.br/assets/img/logo-alfaved-branco.svg' alt='AlfaVed' onerror="this.parentNode.style.display='none';document.getElementById('brandTxt').classList.remove('hidden')"></span>
+      <h1 id='brandTxt' class='hidden'>AlfaVed</h1>
+    </div>
     <div class='row'>
       <span id='pillPapel' class='pill'>Vendedor</span>
       <div class='searchbox'><span>🔍</span><input id='buscaGlobal' placeholder='Buscar por palavra-chave ou nº da OS'></div>
