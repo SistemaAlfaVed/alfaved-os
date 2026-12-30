@@ -196,7 +196,7 @@ function digitando(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAR
 const COLS=[{id:'novas',nome:'Novas solicitações',cor:'#f0b429'},{id:'em_desenvolvimento',nome:'Em desenvolvimento',cor:'#7a5af8',soProjeto:true},{id:'enviadas',nome:'Solicitações enviadas',cor:'#3aa655'},{id:'pedido',nome:'Pedido',cor:'#2f80ed'},{id:'declinada',nome:'Declinada',cor:'#d9538f'}];
 const PAPEIS=[['usuario','Vendedor'],['projeto','Projeto'],['gestor','Gestor'],['master','Master']];
 const NOME_PAPEL={usuario:'Vendedor',projeto:'Projeto',gestor:'Gestor',master:'Master'};
-let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],notifs=[],notifsAll=[],visao=null,aba='visao',aberto=null,timer=null,mFotos=[],sigDrawer='',q='',fProg='',sigUsuarios='';
+let S=null,perfil=null,profs=[],cards=[],coms=[],anexos=[],acts=[],notifs=[],notifsAll=[],visao=null,aba='visao',aberto=null,timer=null,mFotos=[],sigDrawer='',q='',fMes='',fStatus='',sigUsuarios='';
 const nivel=()=>!!perfil&&(perfil.papel==='master'||perfil.papel==='gestor');
 const ehMaster=()=>!!perfil&&perfil.papel==='master';
 const ehProjeto=()=>!!perfil&&perfil.papel==='projeto';
@@ -261,6 +261,19 @@ function urgDe(prazoISO,aguardando){
   return 'quatro_dias';
 }
 function atrasada(c){if(c.aguardando_programacao)return false;const d=diffDias(c.prazo);return d!==null&&d<0;}
+function rangeMes(m){
+  if(!m||!/^\d{4}-\d{2}$/.test(m))return null;
+  const p=m.split('-');const y=Number(p[0]),mo=Number(p[1]);
+  if(!y||!mo)return null;
+  const last=new Date(y,mo,0).getDate();
+  const mm=String(mo).padStart(2,'0');
+  return {ini:y+'-'+mm+'-01',fim:y+'-'+mm+'-'+String(last).padStart(2,'0')};
+}
+function situacaoDe(c){
+  if(c.coluna==='pedido')return 'pedido';
+  if(c.coluna==='declinada')return 'declinado';
+  return 'aberto';
+}
 function filtra(list){
   const termo=(q||'').trim().toLowerCase();
   if(!termo)return list;
@@ -462,21 +475,45 @@ function renderVisao(){
 function renderTodas(){
   const cont=$('tab_todas');cont.innerHTML='';
   cont.appendChild(h('h2','h2','Todas as solicitações'));
-  cont.appendChild(h('p','mut small','Use a lupa no topo para buscar por palavra-chave ou nº da OS, ou filtre pela data programada.'));
+  cont.appendChild(h('p','mut small','Use a lupa no topo para buscar por palavra-chave ou nº da OS, ou filtre por mês e situação.'));
   const bar=h('div','row');bar.style.marginBottom='10px';
-  const sel=h('select');sel.style.maxWidth='240px';
-  [['','Todas as datas programadas'],['atrasadas','Atrasadas'],['hoje','Programadas para hoje'],['7d','Próximos 7 dias'],['aguardando','Aguardando programação do cliente']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===fProg)o.selected=true;sel.appendChild(o);});
-  sel.addEventListener('change',()=>{fProg=sel.value;renderTodas();});
-  bar.appendChild(sel);cont.appendChild(bar);
-  let list=filtra(cards.slice());
-  if(fProg==='atrasadas')list=list.filter(c=>atrasada(c));
-  if(fProg==='hoje')list=list.filter(c=>!c.aguardando_programacao&&diffDias(c.prazo)===0);
-  if(fProg==='7d')list=list.filter(c=>{if(c.aguardando_programacao)return false;const d=diffDias(c.prazo);return d!==null&&d>=0&&d<=7;});
-  if(fProg==='aguardando')list=list.filter(c=>c.aguardando_programacao);
+  bar.appendChild(h('span','small mut','Mês:'));
+  const iMes=h('input');iMes.type='month';iMes.id='fMes';iMes.style.maxWidth='170px';iMes.value=fMes||'';
+  iMes.addEventListener('change',()=>{fMes=iMes.value;renderTodas();});
+  bar.appendChild(iMes);
+  const sel=h('select');sel.style.maxWidth='220px';
+  [['','Todas as situações'],['aberto','Em aberto'],['pedido','Pedido'],['declinado','Declinado']].forEach(([v,l])=>{const o=h('option','',l);o.value=v;if(v===fStatus)o.selected=true;sel.appendChild(o);});
+  sel.addEventListener('change',()=>{fStatus=sel.value;renderTodas();});
+  bar.appendChild(sel);
+  const rg=rangeMes(fMes);
+  if(rg)bar.appendChild(h('span','small mut','Período: '+dt(rg.ini)+' a '+dt(rg.fim)));
+  cont.appendChild(bar);
+
+  let base=filtra(cards.slice());
+  if(rg)base=base.filter(c=>{const d=String(c.data_solicitacao||'').slice(0,10);return d&&d>=rg.ini&&d<=rg.fim;});
+
+  const tot=base.length;
+  const nPed=base.filter(c=>situacaoDe(c)==='pedido').length;
+  const nAbe=base.filter(c=>situacaoDe(c)==='aberto').length;
+  const nDec=base.filter(c=>situacaoDe(c)==='declinado').length;
+  const pct=n=>tot?Math.round(n*100/tot):0;
+  const k=h('div','kpis');
+  const mk=(l,v,cap,cor)=>{const b=h('div','box kpi');b.appendChild(h('div','l',l));const vv=h('div','v',String(v));if(cor)vv.style.color=cor;b.appendChild(vv);b.appendChild(h('div','mut small',cap));return b;};
+  const rotMes=fMes?('mês '+fMes.slice(5,7)+'/'+fMes.slice(0,4)):'todas as datas';
+  k.appendChild(mk('Total de solicitações',tot,rotMes));
+  k.appendChild(mk('Gerou pedido',pct(nPed)+'%',nPed+' de '+tot,'#2f80ed'));
+  k.appendChild(mk('Em aberto',pct(nAbe)+'%',nAbe+' de '+tot,'#f79009'));
+  k.appendChild(mk('Declinado',pct(nDec)+'%',nDec+' de '+tot,'#d9538f'));
+  cont.appendChild(k);
+
+  let list=base.slice();
+  if(fStatus)list=list.filter(c=>situacaoDe(c)===fStatus);
   list.sort((a,b)=>b.os-a.os);
   const box=h('div','box');box.style.padding='8px 12px';
   const t=h('table');
-  const hr=h('tr');['OS','Cliente','Cidade','Data da solicitação','Data programada','Vendedor responsável','Coluna','Comentários'].forEach(x=>hr.appendChild(h('th','',x)));t.appendChild(hr);
+  const hr=h('tr');['OS','Cliente','Cidade','Data da solicitação','Data programada','Situação','Vendedor responsável','Comentários'].forEach(x=>hr.appendChild(h('th','',x)));t.appendChild(hr);
+  const sitCor={pedido:'#2f80ed',aberto:'#f79009',declinado:'#d9538f'};
+  const sitNome={pedido:'Pedido',aberto:'Em aberto',declinado:'Declinado'};
   list.forEach(c=>{
     const tr=h('tr');
     tr.appendChild(h('td','',String(c.os)));
@@ -485,8 +522,8 @@ function renderTodas(){
     tr.appendChild(h('td','',dt(c.data_solicitacao)));
     const tdP=h('td');const st=statusDe(c);const d=h('span','dot');d.style.background=st.cor;tdP.appendChild(d);
     tdP.appendChild(h('span','',c.aguardando_programacao?' Aguardando cliente':(' '+(c.prazo?dt(c.prazo):'—'))));tr.appendChild(tdP);
+    const tdS=h('td');const s=situacaoDe(c);const ds=h('span','dot');ds.style.background=sitCor[s];tdS.appendChild(ds);tdS.appendChild(h('span','',' '+sitNome[s]));tr.appendChild(tdS);
     tr.appendChild(h('td','',nomeDe(c.vendedor_id||c.dono_id)));
-    const col=COLS.find(x=>x.id===c.coluna);tr.appendChild(h('td','',col?col.nome:'—'));
     tr.appendChild(h('td','',String(coms.filter(m=>m.card_id===c.id).length)));
     tr.style.cursor='pointer';
     tr.addEventListener('click',()=>{aberto=c;renderDrawer(true);$('drawer').classList.remove('hidden');$('drawerBg').classList.remove('hidden');});
